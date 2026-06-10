@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Turbo Rush Racing</title>
+
+<style>
+    *{
+        margin:0;
+        padding:0;
+        box-sizing:border-box;
+        font-family:Arial, Helvetica, sans-serif;
+    }
+
+    body{
+        overflow:hidden;
+        background:#111;
+    }
+
+    canvas{
+        display:block;
+        background:linear-gradient(#4ec0ff, #7ad7ff 40%, #5f5f5f 40%, #444);
+    }
+
+    .ui{
+        position:absolute;
+        top:15px;
+        left:15px;
+        color:white;
+        z-index:10;
+        font-size:22px;
+        text-shadow:2px 2px 4px black;
+    }
+
+    .game-over{
+        position:absolute;
+        inset:0;
+        display:none;
+        justify-content:center;
+        align-items:center;
+        flex-direction:column;
+        background:rgba(0,0,0,0.8);
+        color:white;
+        z-index:20;
+    }
+
+    .game-over h1{
+        font-size:70px;
+        margin-bottom:20px;
+    }
+
+    .game-over button{
+        padding:15px 30px;
+        border:none;
+        border-radius:10px;
+        font-size:20px;
+        cursor:pointer;
+        background:#ff4444;
+        color:white;
+    }
+
+    .controls{
+        position:absolute;
+        bottom:15px;
+        width:100%;
+        text-align:center;
+        color:white;
+        font-size:18px;
+        text-shadow:2px 2px 4px black;
+    }
+</style>
+</head>
+<body>
+
+<div class="ui">
+    <div>🏁 Score: <span id="score">0</span></div>
+    <div>⚡ Speed: <span id="speed">8</span></div>
+</div>
+
+<div class="controls">
+    ⬅️ ➡️ Move | SPACE = Boost
+</div>
+
+<div class="game-over" id="gameOver">
+    <h1>CRASHED!</h1>
+    <p id="finalScore"></p>
+    <br>
+    <button onclick="restartGame()">Play Again</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let roadWidth = 420;
+let player = {
+    x: canvas.width / 2 - 35,
+    y: canvas.height - 150,
+    width: 70,
+    height: 120,
+    speed: 8,
+    color: "#ff2e63"
+};
+
+let keys = {};
+let enemies = [];
+let lines = [];
+let score = 0;
+let gameSpeed = 8;
+let gameRunning = true;
+
+for(let i = 0; i < 20; i++){
+    lines.push({
+        y: i * 80
+    });
+}
+
+document.addEventListener("keydown", e => {
+    keys[e.code] = true;
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.code] = false;
+});
+
+function createEnemy(){
+    let lane = Math.floor(Math.random() * 3);
+
+    let laneWidth = roadWidth / 3;
+
+    enemies.push({
+        x: canvas.width / 2 - roadWidth / 2 + lane * laneWidth + 20,
+        y: -150,
+        width: 80,
+        height: 120,
+        color: randomColor()
+    });
+}
+
+function randomColor(){
+    const colors = [
+        "#00ff88",
+        "#ffaa00",
+        "#00ccff",
+        "#ff006e",
+        "#ffffff"
+    ];
+
+    return colors[Math.floor(Math.random() * colors.length)];
+}
+
+setInterval(() => {
+    if(gameRunning){
+        createEnemy();
+    }
+}, 1200);
+
+function drawRoad(){
+    ctx.fillStyle = "#333";
+    ctx.fillRect(
+        canvas.width / 2 - roadWidth / 2,
+        0,
+        roadWidth,
+        canvas.height
+    );
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 8;
+
+    for(let line of lines){
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, line.y);
+        ctx.lineTo(canvas.width / 2, line.y + 40);
+        ctx.stroke();
+
+        line.y += gameSpeed;
+
+        if(line.y > canvas.height){
+            line.y = -40;
+        }
+    }
+}
+
+function drawPlayer(){
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+
+    ctx.fillStyle = "#222";
+    ctx.fillRect(player.x + 10, player.y + 15, 50, 25);
+
+    ctx.fillStyle = "#00d4ff";
+    ctx.fillRect(player.x + 10, player.y + 75, 50, 20);
+}
+
+function drawEnemies(){
+    for(let enemy of enemies){
+        enemy.y += gameSpeed;
+
+        ctx.fillStyle = enemy.color;
+        ctx.fillRect(enemy.x, enemy.y, enemy.width, enemy.height);
+
+        ctx.fillStyle = "#222";
+        ctx.fillRect(enemy.x + 10, enemy.y + 15, 60, 25);
+
+        if(collision(player, enemy)){
+            endGame();
+        }
+    }
+
+    enemies = enemies.filter(enemy => enemy.y < canvas.height + 150);
+}
+
+function collision(a, b){
+    return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+    );
+}
+
+function movePlayer(){
+    let leftBound = canvas.width / 2 - roadWidth / 2;
+    let rightBound = canvas.width / 2 + roadWidth / 2 - player.width;
+
+    if(keys["ArrowLeft"]){
+        player.x -= player.speed;
+    }
+
+    if(keys["ArrowRight"]){
+        player.x += player.speed;
+    }
+
+    if(keys["Space"]){
+        gameSpeed = 16;
+    } else {
+        gameSpeed = 8;
+    }
+
+    if(player.x < leftBound){
+        player.x = leftBound;
+    }
+
+    if(player.x > rightBound){
+        player.x = rightBound;
+    }
+}
+
+function updateScore(){
+    score++;
+    document.getElementById("score").innerText = score;
+    document.getElementById("speed").innerText = gameSpeed;
+}
+
+function endGame(){
+    gameRunning = false;
+
+    document.getElementById("gameOver").style.display = "flex";
+    document.getElementById("finalScore").innerText =
+        "Final Score: " + score;
+}
+
+function restartGame(){
+    enemies = [];
+    score = 0;
+    gameRunning = true;
+
+    player.x = canvas.width / 2 - 35;
+
+    document.getElementById("gameOver").style.display = "none";
+
+    animate();
+}
+
+function animate(){
+    if(!gameRunning) return;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    drawRoad();
+    movePlayer();
+    drawPlayer();
+    drawEnemies();
+    updateScore();
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+
+window.addEventListener("resize", () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>
